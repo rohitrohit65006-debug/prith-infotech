@@ -274,15 +274,19 @@ export function HomePage() {
               </div>
             </div>
 
-            {/* RIGHT SIDE: Technology Equipment Composition */}
+            {/* RIGHT SIDE: Exchanged Prith Infotech Shop Tour Video */}
             <div className="lg:col-span-6">
               <div className="relative rounded-2xl overflow-hidden border border-[#087BFF]/45 bg-[#041229] blue-glow-frame">
-                <img
-                  src={MEDIA_ASSETS.heroTechCompositeSrc}
-                  alt="CCTV security camera, desktop computer, monitor, laptop, and printer IT solutions at Prith Infotech"
-                  decoding="async"
-                  referrerPolicy="no-referrer"
-                  className="w-full h-auto object-cover aspect-[4/3]"
+                <video
+                  src="/assets/aistudio/WhatsApp_Video_2026-12-07_at_4.44.53_PM_cdcdd581.mp4"
+                  poster="/assets/aistudio/po_5882148d.jpeg"
+                  autoPlay
+                  muted
+                  loop
+                  playsInline
+                  controls
+                  aria-label="Prith Infotech – Sale and Service shop tour video"
+                  className="w-full h-[420px] sm:h-[500px] object-contain bg-[#041229]"
                 />
                 <div
                   aria-hidden="true"
