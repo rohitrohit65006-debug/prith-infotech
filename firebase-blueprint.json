@@ -1,0 +1,504 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized administrator account profile and role record.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["super_admin", "admin"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "disabled"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "role", "status", "createdAt", "updatedAt"]
+    },
+    "AdminInvite": {
+      "title": "AdminInvite",
+      "description": "Pending or claimed invitation allowing a verified email user to claim an admin role.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["super_admin", "admin"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "claimed", "revoked"]
+        },
+        "invitedBy": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "displayName", "role", "status", "invitedBy", "createdAt", "updatedAt"]
+    },
+    "Enquiry": {
+      "title": "Enquiry",
+      "description": "Customer service enquiry submitted via Home or Contact page.",
+      "type": "object",
+      "properties": {
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "phoneNumber": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 25
+        },
+        "emailAddress": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "selectedService": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "message": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 2000
+        },
+        "sourcePage": {
+          "type": "string",
+          "enum": ["home", "contact"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["New", "Contacted", "Completed"]
+        },
+        "referenceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "fullName",
+        "phoneNumber",
+        "emailAddress",
+        "selectedService",
+        "message",
+        "sourcePage",
+        "status",
+        "referenceId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SupportRequest": {
+      "title": "SupportRequest",
+      "description": "Technical support ticket submitted via Get Support page.",
+      "type": "object",
+      "properties": {
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "mobileNumber": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 25
+        },
+        "emailAddress": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "selectedService": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "details": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 3000
+        },
+        "attachmentUrl": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "attachmentName": {
+          "type": "string",
+          "maxLength": 260
+        },
+        "status": {
+          "type": "string",
+          "enum": ["New", "Pending", "In Progress", "Completed", "Cancelled"]
+        },
+        "adminNotes": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "ticketRef": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "fullName",
+        "mobileNumber",
+        "emailAddress",
+        "selectedService",
+        "details",
+        "attachmentUrl",
+        "attachmentName",
+        "status",
+        "adminNotes",
+        "ticketRef",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ServiceItem": {
+      "title": "ServiceItem",
+      "description": "Service entry shown on the customer-facing Services page and service selectors.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "enum": ["core", "computer", "printer", "it"]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 1000
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "includes": {
+          "type": "array"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "displayOrder": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["title", "category", "description", "imageUrl", "includes", "active", "displayOrder", "createdAt", "updatedAt"]
+    },
+    "GalleryItem": {
+      "title": "GalleryItem",
+      "description": "Gallery image item rendered in the Home page Our Work Gallery.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "category": {
+          "type": "string",
+          "enum": ["shop", "cctv", "laptop_computer", "printer", "other"]
+        },
+        "imageUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "alt": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "displayOrder": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["title", "description", "category", "imageUrl", "alt", "active", "displayOrder", "createdAt", "updatedAt"]
+    },
+    "FaqItemDoc": {
+      "title": "FaqItemDoc",
+      "description": "Frequently asked question displayed on the FAQ page.",
+      "type": "object",
+      "properties": {
+        "categoryId": {
+          "type": "string",
+          "enum": ["cctv-installation", "cctv-repairing", "laptop-computer", "printer-xerox", "general"]
+        },
+        "categoryHeading": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "question": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 300
+        },
+        "answer": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 2000
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "displayOrder": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["categoryId", "categoryHeading", "question", "answer", "active", "displayOrder", "createdAt", "updatedAt"]
+    },
+    "BusinessSettings": {
+      "title": "BusinessSettings",
+      "description": "Centralized public business contact, WhatsApp, address, and map configuration.",
+      "type": "object",
+      "properties": {
+        "businessName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "whatsappNumber": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "whatsappDisplay": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "whatsappDefaultMessage": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "landmark": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "openingHours": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "websiteUrl": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "businessDescription": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "googleMapsEmbedUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "googleMapsDirectionsUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "googleMapsSearchUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "logoUrl": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "businessName",
+        "phone",
+        "whatsappNumber",
+        "whatsappDisplay",
+        "whatsappDefaultMessage",
+        "address",
+        "landmark",
+        "email",
+        "openingHours",
+        "websiteUrl",
+        "businessDescription",
+        "googleMapsEmbedUrl",
+        "googleMapsDirectionsUrl",
+        "googleMapsSearchUrl",
+        "logoUrl",
+        "updatedAt"
+      ]
+    },
+    "SeoSettings": {
+      "title": "SeoSettings",
+      "description": "Page SEO title and meta description configuration for all 6 public pages.",
+      "type": "object",
+      "properties": {
+        "homeTitle": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "homeDescription": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "aboutTitle": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "aboutDescription": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "servicesTitle": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "servicesDescription": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "faqTitle": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "faqDescription": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "contactTitle": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "contactDescription": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "supportTitle": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "supportDescription": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "homeTitle",
+        "homeDescription",
+        "aboutTitle",
+        "aboutDescription",
+        "servicesTitle",
+        "servicesDescription",
+        "faqTitle",
+        "faqDescription",
+        "contactTitle",
+        "contactDescription",
+        "supportTitle",
+        "supportDescription",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Authorized admin accounts and roles."
+    },
+    "/adminInvites/{inviteId}": {
+      "schema": { "$ref": "#/entities/AdminInvite" },
+      "description": "Email-keyed admin invitations managed by super-admins."
+    },
+    "/enquiries/{enquiryId}": {
+      "schema": { "$ref": "#/entities/Enquiry" },
+      "description": "Customer enquiries submitted from Home and Contact pages."
+    },
+    "/supportRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/SupportRequest" },
+      "description": "Customer technical support requests submitted from Get Support page."
+    },
+    "/services/{serviceId}": {
+      "schema": { "$ref": "#/entities/ServiceItem" },
+      "description": "Services displayed on the customer-facing Services page."
+    },
+    "/galleryItems/{itemId}": {
+      "schema": { "$ref": "#/entities/GalleryItem" },
+      "description": "Gallery images displayed in Home page Our Work Gallery."
+    },
+    "/faqs/{faqId}": {
+      "schema": { "$ref": "#/entities/FaqItemDoc" },
+      "description": "FAQs organized by category and displayed on the FAQ page."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/BusinessSettings" },
+      "description": "Site-wide business contact settings (business) and SEO metadata (seo)."
+    }
+  }
+}

@@ -1,0 +1,466 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Core Hardened Primitives
+    // -------------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isVerifiedBootstrapOwner() {
+      return isEmailVerified() && request.auth.token.email == 'ahishekaddi@gmail.com';
+    }
+
+    function adminDocPath(uid) {
+      return /databases/$(database)/documents/admins/$(uid);
+    }
+
+    function inviteKeyFromAuthEmail() {
+      return request.auth.token.email.lower().replace('[^a-z0-9]', '_');
+    }
+
+    function inviteDocPath(inviteId) {
+      return /databases/$(database)/documents/adminInvites/$(inviteId);
+    }
+
+    function isActiveAdmin() {
+      return isSignedIn() && (
+        isVerifiedBootstrapOwner() || (
+          exists(adminDocPath(request.auth.uid)) &&
+          get(adminDocPath(request.auth.uid)).data.status == 'active' &&
+          get(adminDocPath(request.auth.uid)).data.role in ['admin', 'super_admin']
+        )
+      );
+    }
+
+    function isSuperAdmin() {
+      return isSignedIn() && (
+        isVerifiedBootstrapOwner() || (
+          exists(adminDocPath(request.auth.uid)) &&
+          get(adminDocPath(request.auth.uid)).data.status == 'active' &&
+          get(adminDocPath(request.auth.uid)).data.role == 'super_admin'
+        )
+      );
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Blueprints
+    // -------------------------------------------------------------------------
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && isValidString(data.email, 3, 200)
+        && isValidString(data.displayName, 1, 120)
+        && data.role in ['super_admin', 'admin']
+        && data.status in ['active', 'disabled']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminInvite(data) {
+      return data.keys().hasAll(['email', 'displayName', 'role', 'status', 'invitedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['email', 'displayName', 'role', 'status', 'invitedBy', 'createdAt', 'updatedAt'])
+        && isValidString(data.email, 3, 200)
+        && isValidString(data.displayName, 1, 120)
+        && data.role in ['super_admin', 'admin']
+        && data.status in ['pending', 'claimed', 'revoked']
+        && isValidString(data.invitedBy, 1, 200)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEnquiry(data) {
+      return data.keys().hasAll([
+          'fullName', 'phoneNumber', 'emailAddress', 'selectedService',
+          'message', 'sourcePage', 'status', 'referenceId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'fullName', 'phoneNumber', 'emailAddress', 'selectedService',
+          'message', 'sourcePage', 'status', 'referenceId', 'createdAt', 'updatedAt'
+        ])
+        && isValidString(data.fullName, 2, 120)
+        && isValidString(data.phoneNumber, 6, 25)
+        && isValidString(data.emailAddress, 0, 180)
+        && isValidString(data.selectedService, 1, 120)
+        && isValidString(data.message, 2, 2000)
+        && data.sourcePage in ['home', 'contact']
+        && data.status in ['New', 'Contacted', 'Completed']
+        && isValidString(data.referenceId, 1, 40)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSupportRequest(data) {
+      return data.keys().hasAll([
+          'fullName', 'mobileNumber', 'emailAddress', 'selectedService',
+          'details', 'attachmentUrl', 'attachmentName', 'status',
+          'adminNotes', 'ticketRef', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'fullName', 'mobileNumber', 'emailAddress', 'selectedService',
+          'details', 'attachmentUrl', 'attachmentName', 'status',
+          'adminNotes', 'ticketRef', 'createdAt', 'updatedAt'
+        ])
+        && isValidString(data.fullName, 2, 120)
+        && isValidString(data.mobileNumber, 6, 25)
+        && isValidString(data.emailAddress, 0, 180)
+        && isValidString(data.selectedService, 1, 120)
+        && isValidString(data.details, 5, 3000)
+        && isValidString(data.attachmentUrl, 0, 2000)
+        && isValidString(data.attachmentName, 0, 260)
+        && data.status in ['New', 'Pending', 'In Progress', 'Completed', 'Cancelled']
+        && isValidString(data.adminNotes, 0, 2000)
+        && isValidString(data.ticketRef, 1, 40)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidServiceItem(data) {
+      return data.keys().hasAll([
+          'title', 'category', 'description', 'imageUrl',
+          'includes', 'active', 'displayOrder', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'category', 'description', 'imageUrl',
+          'includes', 'active', 'displayOrder', 'createdAt', 'updatedAt'
+        ])
+        && isValidString(data.title, 2, 120)
+        && data.category in ['core', 'computer', 'printer', 'it']
+        && isValidString(data.description, 2, 1000)
+        && isValidString(data.imageUrl, 0, 2000)
+        && data.includes is list
+        && data.includes.size() <= 20
+        && (data.includes.size() == 0 || (data.includes[0] is string && data.includes[0].size() <= 160))
+        && data.active is bool
+        && data.displayOrder is number
+        && data.displayOrder >= 0
+        && data.displayOrder <= 10000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGalleryItem(data) {
+      return data.keys().hasAll([
+          'title', 'description', 'category', 'imageUrl',
+          'alt', 'active', 'displayOrder', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'description', 'category', 'imageUrl',
+          'alt', 'active', 'displayOrder', 'createdAt', 'updatedAt'
+        ])
+        && isValidString(data.title, 2, 120)
+        && isValidString(data.description, 0, 500)
+        && data.category in ['shop', 'cctv', 'laptop_computer', 'printer', 'other']
+        && isValidString(data.imageUrl, 1, 2000)
+        && isValidString(data.alt, 0, 240)
+        && data.active is bool
+        && data.displayOrder is number
+        && data.displayOrder >= 0
+        && data.displayOrder <= 10000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFaqItem(data) {
+      return data.keys().hasAll([
+          'categoryId', 'categoryHeading', 'question', 'answer',
+          'active', 'displayOrder', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'categoryId', 'categoryHeading', 'question', 'answer',
+          'active', 'displayOrder', 'createdAt', 'updatedAt'
+        ])
+        && data.categoryId in ['cctv-installation', 'cctv-repairing', 'laptop-computer', 'printer-xerox', 'general']
+        && isValidString(data.categoryHeading, 2, 120)
+        && isValidString(data.question, 3, 300)
+        && isValidString(data.answer, 3, 2000)
+        && data.active is bool
+        && data.displayOrder is number
+        && data.displayOrder >= 0
+        && data.displayOrder <= 10000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBusinessSettings(data) {
+      return data.keys().hasAll([
+          'businessName', 'phone', 'whatsappNumber', 'whatsappDisplay',
+          'whatsappDefaultMessage', 'address', 'landmark', 'email',
+          'openingHours', 'websiteUrl', 'businessDescription',
+          'googleMapsEmbedUrl', 'googleMapsDirectionsUrl', 'googleMapsSearchUrl',
+          'logoUrl', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'businessName', 'phone', 'whatsappNumber', 'whatsappDisplay',
+          'whatsappDefaultMessage', 'address', 'landmark', 'email',
+          'openingHours', 'websiteUrl', 'businessDescription',
+          'googleMapsEmbedUrl', 'googleMapsDirectionsUrl', 'googleMapsSearchUrl',
+          'logoUrl', 'updatedAt'
+        ])
+        && isValidString(data.businessName, 1, 160)
+        && isValidString(data.phone, 0, 40)
+        && isValidString(data.whatsappNumber, 0, 30)
+        && isValidString(data.whatsappDisplay, 0, 40)
+        && isValidString(data.whatsappDefaultMessage, 0, 300)
+        && isValidString(data.address, 0, 300)
+        && isValidString(data.landmark, 0, 200)
+        && isValidString(data.email, 0, 180)
+        && isValidString(data.openingHours, 0, 160)
+        && isValidString(data.websiteUrl, 0, 300)
+        && isValidString(data.businessDescription, 0, 1200)
+        && isValidString(data.googleMapsEmbedUrl, 0, 1000)
+        && isValidString(data.googleMapsDirectionsUrl, 0, 1000)
+        && isValidString(data.googleMapsSearchUrl, 0, 1000)
+        && isValidString(data.logoUrl, 0, 2000)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSeoSettings(data) {
+      return data.keys().hasAll([
+          'homeTitle', 'homeDescription', 'aboutTitle', 'aboutDescription',
+          'servicesTitle', 'servicesDescription', 'faqTitle', 'faqDescription',
+          'contactTitle', 'contactDescription', 'supportTitle', 'supportDescription',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'homeTitle', 'homeDescription', 'aboutTitle', 'aboutDescription',
+          'servicesTitle', 'servicesDescription', 'faqTitle', 'faqDescription',
+          'contactTitle', 'contactDescription', 'supportTitle', 'supportDescription',
+          'updatedAt'
+        ])
+        && isValidString(data.homeTitle, 1, 180)
+        && isValidString(data.homeDescription, 1, 400)
+        && isValidString(data.aboutTitle, 1, 180)
+        && isValidString(data.aboutDescription, 1, 400)
+        && isValidString(data.servicesTitle, 1, 180)
+        && isValidString(data.servicesDescription, 1, 400)
+        && isValidString(data.faqTitle, 1, 180)
+        && isValidString(data.faqDescription, 1, 400)
+        && isValidString(data.contactTitle, 1, 180)
+        && isValidString(data.contactDescription, 1, 400)
+        && isValidString(data.supportTitle, 1, 180)
+        && isValidString(data.supportDescription, 1, 400)
+        && data.updatedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Rules
+    // -------------------------------------------------------------------------
+
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isActiveAdmin() || (isSignedIn() && request.auth.uid == adminId));
+      allow list: if isActiveAdmin();
+      allow create: if isValidId(adminId)
+        && isSignedIn()
+        && isValidAdminUser(incoming())
+        && incoming().uid == adminId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isSuperAdmin() ||
+          (
+            isVerifiedBootstrapOwner()
+            && adminId == request.auth.uid
+            && incoming().email == request.auth.token.email
+            && incoming().role == 'super_admin'
+            && incoming().status == 'active'
+          ) ||
+          (
+            isEmailVerified()
+            && adminId == request.auth.uid
+            && incoming().email == request.auth.token.email
+            && incoming().status == 'active'
+            && exists(inviteDocPath(inviteKeyFromAuthEmail()))
+            && get(inviteDocPath(inviteKeyFromAuthEmail())).data.status == 'pending'
+            && get(inviteDocPath(inviteKeyFromAuthEmail())).data.email == request.auth.token.email
+            && incoming().role == get(inviteDocPath(inviteKeyFromAuthEmail())).data.role
+          )
+        );
+      allow update: if isValidId(adminId)
+        && isSuperAdmin()
+        && isValidAdminUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'status', 'updatedAt'])
+        && (adminId != request.auth.uid || (incoming().status == 'active' && incoming().role == 'super_admin'));
+      allow delete: if isValidId(adminId) && isSuperAdmin() && adminId != request.auth.uid;
+    }
+
+    match /adminInvites/{inviteId} {
+      allow get: if isValidId(inviteId) && (
+        isActiveAdmin() ||
+        (isEmailVerified() && existing().email == request.auth.token.email)
+      );
+      allow list: if isActiveAdmin();
+      allow create: if isValidId(inviteId)
+        && isSuperAdmin()
+        && isValidAdminInvite(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(inviteId)
+        && isValidAdminInvite(incoming())
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isSuperAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'status', 'updatedAt'])
+          ) ||
+          (
+            isEmailVerified()
+            && existing().email == request.auth.token.email
+            && existing().status == 'pending'
+            && incoming().status == 'claimed'
+            && incoming().role == existing().role
+            && incoming().displayName == existing().displayName
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+            && existsAfter(adminDocPath(request.auth.uid))
+          )
+        );
+      allow delete: if isValidId(inviteId) && isSuperAdmin();
+    }
+
+    match /enquiries/{enquiryId} {
+      allow get: if isValidId(enquiryId) && isActiveAdmin();
+      allow list: if isActiveAdmin();
+      allow create: if isValidId(enquiryId)
+        && isValidEnquiry(incoming())
+        && incoming().status == 'New'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(enquiryId)
+        && isActiveAdmin()
+        && isValidEnquiry(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isValidId(enquiryId) && isActiveAdmin();
+    }
+
+    match /supportRequests/{requestId} {
+      allow get: if isValidId(requestId) && isActiveAdmin();
+      allow list: if isActiveAdmin();
+      allow create: if isValidId(requestId)
+        && isValidSupportRequest(incoming())
+        && incoming().status == 'New'
+        && incoming().adminNotes == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(requestId)
+        && isActiveAdmin()
+        && isValidSupportRequest(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNotes', 'updatedAt']);
+      allow delete: if isValidId(requestId) && isActiveAdmin();
+    }
+
+    match /services/{serviceId} {
+      allow get: if isValidId(serviceId) && (existing().active == true || isActiveAdmin());
+      allow list: if existing().active == true || isActiveAdmin();
+      allow create: if isValidId(serviceId)
+        && isActiveAdmin()
+        && isValidServiceItem(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(serviceId)
+        && isActiveAdmin()
+        && isValidServiceItem(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'category', 'description', 'imageUrl', 'includes', 'active', 'displayOrder', 'updatedAt'
+        ]);
+      allow delete: if isValidId(serviceId) && isActiveAdmin();
+    }
+
+    match /galleryItems/{itemId} {
+      allow get: if isValidId(itemId) && (existing().active == true || isActiveAdmin());
+      allow list: if existing().active == true || isActiveAdmin();
+      allow create: if isValidId(itemId)
+        && isActiveAdmin()
+        && isValidGalleryItem(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(itemId)
+        && isActiveAdmin()
+        && isValidGalleryItem(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'description', 'category', 'imageUrl', 'alt', 'active', 'displayOrder', 'updatedAt'
+        ]);
+      allow delete: if isValidId(itemId) && isActiveAdmin();
+    }
+
+    match /faqs/{faqId} {
+      allow get: if isValidId(faqId) && (existing().active == true || isActiveAdmin());
+      allow list: if existing().active == true || isActiveAdmin();
+      allow create: if isValidId(faqId)
+        && isActiveAdmin()
+        && isValidFaqItem(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(faqId)
+        && isActiveAdmin()
+        && isValidFaqItem(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'categoryId', 'categoryHeading', 'question', 'answer', 'active', 'displayOrder', 'updatedAt'
+        ]);
+      allow delete: if isValidId(faqId) && isActiveAdmin();
+    }
+
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId in ['business', 'seo'];
+      allow list: if isActiveAdmin();
+      allow create: if isValidId(settingId)
+        && isActiveAdmin()
+        && incoming().updatedAt == request.time
+        && (
+          (settingId == 'business' && isValidBusinessSettings(incoming())) ||
+          (settingId == 'seo' && isValidSeoSettings(incoming()))
+        );
+      allow update: if isValidId(settingId)
+        && isActiveAdmin()
+        && incoming().updatedAt == request.time
+        && (
+          (settingId == 'business' && isValidBusinessSettings(incoming())) ||
+          (settingId == 'seo' && isValidSeoSettings(incoming()))
+        );
+      allow delete: if false;
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Prith Infotech",
+  "description": "Prith Infotech — Sale and Service. Professional CCTV camera installation, CCTV repairing, laptop repairing, computer servicing, printing, and IT support.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,53 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isActiveAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email_verified == true && request.auth.token.email == 'ahishekaddi@gmail.com') ||
+        firestore.get(/databases/(ai-studio-prithinfotech-27169150-fe22-49bc-9a25-a7f84174625d)/documents/admins/$(request.auth.uid)).data.status == 'active'
+      );
+    }
+
+    function isValidImageUpload() {
+      return request.resource != null
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp|svg\\+xml)');
+    }
+
+    // Public support ticket attachments: anyone can upload bounded image files, only admins can read/delete
+    match /support-attachments/{ticketId}/{fileName} {
+      allow create: if request.resource != null
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp)');
+      allow read, delete: if isActiveAdmin();
+    }
+
+    // Public website media managed exclusively by admins
+    match /services/{fileName} {
+      allow read: if true;
+      allow write: if isActiveAdmin() && isValidImageUpload();
+      allow delete: if isActiveAdmin();
+    }
+
+    match /gallery/{fileName} {
+      allow read: if true;
+      allow write: if isActiveAdmin() && isValidImageUpload();
+      allow delete: if isActiveAdmin();
+    }
+
+    match /branding/{fileName} {
+      allow read: if true;
+      allow write: if isActiveAdmin() && isValidImageUpload();
+      allow delete: if isActiveAdmin();
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
